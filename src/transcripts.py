@@ -10,12 +10,14 @@ to <DOORMAN_DATA_DIR>/transcripts/sessions.jsonl.
 """
 
 import json
+import logging
 import os
 import time
 from datetime import datetime, timezone
 
 import doorman_config as _dc
 
+log = logging.getLogger("doorman.transcripts")
 _CURRENT = None  # active session dict, or None
 _START_MONO = None  # monotonic start time of the active session (for duration)
 
@@ -37,6 +39,12 @@ def _now_iso():
 def begin_session(trigger="person", name=None, engine="gemini", doorbell=False, label=None, frigate_event_id=None):
     """Start a session; returns the session dict. Idempotent-ish: overwrites."""
     global _CURRENT, _START_MONO
+    if _CURRENT is not None:
+        log.warning(
+            "begin_session overwriting active session %s (trigger=%s); the previous session was NOT persisted",
+            _CURRENT.get("session_id"),
+            trigger,
+        )
     _CURRENT = {
         "session_id": time.strftime("%Y%m%d-%H%M%S") + "-" + "%04x" % (time.time_ns() % 65536),
         "started_at": _now_iso(),
@@ -95,8 +103,8 @@ def end_session(status="ended", error=None):
     try:
         with open(_jsonl_path(), "a") as f:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
-    except Exception:
-        pass
+    except Exception as e:
+        log.error("failed to persist session %s to %s: %s (check DOORMAN_DATA_DIR ownership!)", s.get("session_id"), _jsonl_path(), e)
     return s
 
 
@@ -271,7 +279,8 @@ async def capture_session_snapshot(cfg, session_id):
         if _CURRENT is not None:
             _CURRENT["snapshot"] = path
         return path
-    except Exception:
+    except Exception as e:
+        log.warning("session snapshot capture failed: %s", e)
         return None
 
 

@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 import audio_bridge as ab
 import doorman_prompt
@@ -1057,6 +1058,21 @@ async def amain(args):
     log.info("animal behavior: %s", cfg.get("DOORMAN_ANIMAL_BEHAVIOR", "voice"))
     log.info("animal reactions: %s (independent of trigger mode)", ANIMAL_REACTIONS)
     log.info("ignored faces: %s", sorted(IGNORED_FACES) or "(none)")
+    # Writability tripwire (2026-11-28 incident): a root-owned /data volume made
+    # end_session's JSONL append raise EACCES, which was silently swallowed, so
+    # completed sessions vanished from the UI history. Fail loud at boot instead.
+    try:
+        _data_dir = str(cfg.get("DOORMAN_DATA_DIR") or "/data")
+        _transcripts_dir = os.path.join(_data_dir, "transcripts")
+        _snapshots_dir = os.path.join(_data_dir, "snapshots")
+        _bad_dirs = [d for d in (_transcripts_dir, _snapshots_dir) if not os.access(d, os.W_OK)]
+        if _bad_dirs:
+            log.warning(
+                "DATA DIR NOT WRITABLE: %s - sessions/snapshots will NOT persist until ownership is fixed (chown -R doorman:doorman /data)",
+                ", ".join(_bad_dirs),
+            )
+    except Exception as e:
+        log.warning("data dir writability check failed: %s", e)
     asyncio.Event()  # not used to block, but to note a running interaction
 
     async def handle_event(prompt, trigger_text, meta):

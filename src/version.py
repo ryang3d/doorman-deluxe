@@ -9,4 +9,4 @@ file, then publishes the image to ghcr.io/ryang3d/doorman-deluxe and creates
 a GitHub Release.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
