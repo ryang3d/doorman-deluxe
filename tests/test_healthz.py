@@ -28,5 +28,5 @@ async def test_healthz_ok(client):
         assert r.status == 200
         d = await r.json()
         assert d["ok"] is True
-        assert d["version"] == "0.1.0"
+        assert d["version"] == "0.1.1"
     print("PASS /healthz returns ok + version")
